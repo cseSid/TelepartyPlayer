@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     id("kotlin-kapt")
     alias(libs.plugins.hilt)
+    alias(libs.plugins.compose.compiler)
 }
 
 android {
@@ -34,7 +35,18 @@ android {
     }
     kotlinOptions {
         jvmTarget = "11"
+        freeCompilerArgs = listOf("-XXLanguage:+PropertyParamAnnotationDefaultTargetMode")
     }
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.3" // match your Compose libs
+    }
+
+    buildFeatures {
+        compose = true
+        viewBinding = true
+    }
+
+
 }
 
 dependencies {
@@ -44,12 +56,24 @@ dependencies {
     implementation(libs.material)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.runtime)
+    implementation(libs.androidx.ui)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+    implementation(libs.androidx.material3)
 
     // ExoPlayer
-    implementation (libs.exoplayer)
+    // Media3 (ExoPlayer core)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui)
+
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+
+// DRM support
+    implementation(libs.androidx.media3.exoplayer.dash)
     implementation (libs.extension.okhttp)
 
     // Hilt
