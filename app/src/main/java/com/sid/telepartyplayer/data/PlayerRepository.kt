@@ -1,7 +1,6 @@
 package com.sid.telepartyplayer.data
 
 import android.content.Context
-import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -39,7 +38,6 @@ class PlayerRepository
 
     suspend fun prepare(manifestUrl: String, licenseUrl: String) {
         val player = exoPlayerManager.buildPlayer(manifestUrl, licenseUrl)
-        Log.d("TAG", "prepare:${player} ")
         _playerFlow.value = player
 
         player.addListener(object : Player.Listener {

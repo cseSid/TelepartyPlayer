@@ -1,56 +1,63 @@
 package com.sid.telepartyplayer.ui
 
-
-
 import android.content.pm.ActivityInfo
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageButton
 import android.widget.PopupMenu
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
-import com.sid.telepartyplayer.R
+import androidx.media3.common.Tracks
 import com.sid.telepartyplayer.databinding.ActivityMainBinding
+import com.sid.telepartyplayer.model.VideoTrack
 import com.sid.telepartyplayer.ui.viewmodel.PlayerViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private var currentTracks: List<VideoTrack> = emptyList()
     private val vm: PlayerViewModel by viewModels()
-    private var isFullscreen = false
 
-    private val manifestUrl = "https://bitmovin-a.akamaihd.net/content/art-of-motion_drm/mpds/11331.mpd"
+    private var isFullscreen = false
+    private val manifestUrl =
+        "https://bitmovin-a.akamaihd.net/content/art-of-motion_drm/mpds/11331.mpd"
     private val licenseUrl = "https://cwip-shaka-proxy.appspot.com/no_auth"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        enableEdgeToEdge()
+        handleInsets()
+        preparePlayer()
+        setupControls()
+        setupControllerOverlay()
+    }
+
+    private fun enableEdgeToEdge() {
+        window.decorView.systemUiVisibility =
+            window.decorView.systemUiVisibility or
+                    (View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
+    }
+
+    private fun handleInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.main) { view, insets ->
             val statusBars = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             view.setPadding(0, statusBars.top, 0, statusBars.bottom)
             insets
         }
-
-        preparePlayer()
-        setupControls()
-        setupControllerOverlay()
     }
 
     private fun preparePlayer() {
@@ -59,35 +66,61 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             vm.player.collectLatest { player ->
                 binding.playerView.player = player
+
+                player?.addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(state: Int) {
+                        binding.progressLoader.visibility =
+                            if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
+                    }
+
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (isPlaying) binding.progressLoader.visibility = View.GONE
+                    }
+                })
             }
         }
-    }
 
+        lifecycleScope.launch {
+            vm.player.collectLatest { player ->
+                player?.addListener(object : Player.Listener {
+                    override fun onTracksChanged(tracks: Tracks) {
+                        val videoTracks = vm.tracks.value
+                        if (videoTracks.isNotEmpty()) {
+                            currentTracks = videoTracks
+                            binding.btnResolution.isEnabled = true
+                        }
+                    }
+                })
+            }
+        }
+
+
+    }
 
     private fun setupControls() {
         binding.btnFullscreen.setOnClickListener { toggleFullscreen() }
-        binding.btnResolution.setOnClickListener { showResolutionMenu(it) }
+        binding.btnResolution.setOnClickListener {
+            Log.d("TAG", "setupControls: ${currentTracks}")
+            if (currentTracks.isNotEmpty()) {
+                showResolutionMenu(it, currentTracks)
+            }
+        }
     }
 
     private fun setupControllerOverlay() {
         val controls = listOf(binding.btnResolution, binding.btnFullscreen)
 
-        // Initially hide after 3 sec
+        // Auto-hide after 3 sec
         hideControls(controls)
 
-        // Toggle controls on player tap
         binding.playerView.setOnClickListener {
-            if (controls.first().visibility == View.VISIBLE) {
-                hideControls(controls)
-            } else {
-                showControls(controls)
-            }
+            if (controls.first().visibility == View.VISIBLE) hideControls(controls)
+            else showControls(controls)
         }
     }
 
     private fun showControls(controls: List<View>) {
         controls.forEach { it.visibility = View.VISIBLE }
-        // Auto-hide after 3 seconds
         binding.playerView.removeCallbacks(hideRunnable)
         binding.playerView.postDelayed(hideRunnable, 3000)
     }
@@ -101,18 +134,18 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-    private fun showResolutionMenu(anchor: View) {
+    private fun showResolutionMenu(anchor: View, tracks: List<VideoTrack>) {
         val popupMenu = PopupMenu(this, anchor)
-        val tracks = vm.tracks.value
-
         tracks.forEachIndexed { index, track ->
             val label = if (track.height > 0) "${track.height}p" else "Auto"
             popupMenu.menu.add(0, index, index, label)
         }
 
         popupMenu.setOnMenuItemClickListener { menuItem ->
-            val selectedTrack = tracks[menuItem.itemId]
-            vm.selectTrack(selectedTrack)
+            tracks.getOrNull(menuItem.itemId)?.let {
+                binding.progressLoader.visibility = View.VISIBLE
+                vm.selectTrack(it)
+            }
             true
         }
 
@@ -121,18 +154,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun toggleFullscreen() {
         isFullscreen = !isFullscreen
-
         val params = binding.playerView.layoutParams
 
         if (isFullscreen) {
-            // Fill parent
             params.width = ViewGroup.LayoutParams.MATCH_PARENT
             params.height = ViewGroup.LayoutParams.MATCH_PARENT
             binding.playerView.layoutParams = params
 
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 
-            // Hide status & nav bars
             WindowInsetsControllerCompat(window, window.decorView).let { controller ->
                 controller.hide(WindowInsetsCompat.Type.systemBars())
                 controller.systemBarsBehavior =
@@ -140,16 +170,13 @@ class MainActivity : AppCompatActivity() {
             }
 
             supportActionBar?.hide()
-
         } else {
-            // Restore default size
             params.width = ViewGroup.LayoutParams.MATCH_PARENT
             params.height = 250.dpToPx()
             binding.playerView.layoutParams = params
 
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
-            // Show system UI
             WindowInsetsControllerCompat(window, window.decorView)
                 .show(WindowInsetsCompat.Type.systemBars())
 
@@ -159,9 +186,7 @@ class MainActivity : AppCompatActivity() {
         binding.playerView.requestLayout()
     }
 
-
-
-    fun Int.dpToPx(): Int = (this * resources.displayMetrics.density).toInt()
+    private fun Int.dpToPx(): Int = (this * resources.displayMetrics.density).toInt()
 
     override fun onStop() {
         super.onStop()
@@ -173,4 +198,3 @@ class MainActivity : AppCompatActivity() {
         binding.playerView.player = null
     }
 }
-
