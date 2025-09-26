@@ -1,47 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.coordinatorlayout.widget.CoordinatorLayout
-    android:id="@+id/main"
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <androidx.media3.ui.PlayerView
-        android:id="@+id/player_view"
+    <!-- Video Player Area -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/player_container"
         android:layout_width="match_parent"
         android:layout_height="250dp"
-        app:use_controller="true"
-        android:layout_gravity="top" />
+        android:background="#000">
 
-    <!-- Fullscreen button -->
-    <ImageButton
-        android:id="@+id/btn_fullscreen"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_gravity="end|top"
-        android:layout_margin="8dp"
-        android:background="@android:color/transparent"
-        android:contentDescription="Toggle fullscreen"
-        android:src="@drawable/baseline_screen_rotation_24" />
+        <androidx.media3.ui.PlayerView
+            android:id="@+id/player_view"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            app:use_controller="true"
+            app:resize_mode="fit"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"/>
 
-    <!-- Resolution button -->
-    <ImageButton
-        android:id="@+id/btn_resolution"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_gravity="end|top"
-        android:layout_marginTop="60dp"
-        android:layout_marginEnd="8dp"
-        android:background="@android:color/transparent"
-        android:contentDescription="Select resolution"
-        android:src="@drawable/baseline_hd_24" />
 
-    <!-- ComposeView for dropdown / row -->
-    <androidx.compose.ui.platform.ComposeView
-        android:id="@+id/compose_resolution_list"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:visibility="gone" />
+        <ProgressBar
+            android:id="@+id/progress_loader"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:visibility="gone"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"/>
+
+        <!-- Fullscreen Button (Top-Right) -->
+        <ImageButton
+            android:id="@+id/btn_fullscreen"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="fullscreen"
+            android:src="@drawable/baseline_screen_rotation_24"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:layout_margin="10dp"/>
+
+        <!-- Resolution Button (Below Fullscreen) -->
+        <ImageButton
+            android:id="@+id/btn_resolution"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="resolution"
+            android:src="@drawable/baseline_hd_24"
+            app:layout_constraintTop_toBottomOf="@id/btn_fullscreen"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="10dp"/>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
